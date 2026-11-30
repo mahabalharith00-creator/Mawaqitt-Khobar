@@ -1,0 +1,265 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>__FONT_CSS__
+*{box-sizing:border-box}body{margin:0;font-family:Tajawal,Inter,Tahoma,Arial,sans-serif;color:#17344f}
+.panel{background:#faf6ed;border:1px solid #decda9;border-radius:22px;padding:22px;margin:8px 0}
+button,select{font:inherit;border:1px solid #c8a867;background:#e5d7b7;color:#17344f;border-radius:12px;padding:11px 16px;margin:5px;cursor:pointer;box-shadow:0 3px 0 #b9a57c;transition:.18s}
+button:hover{background:#17344f;color:#e5d7b7;transform:translateY(-2px)}
+button:active{transform:translateY(2px)}button:focus-visible{outline:3px solid #c8a867}
+#count{font-size:34px;font-weight:700;direction:ltr;font-variant-numeric:tabular-nums}
+small{display:block;line-height:1.7;margin-top:10px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+label{display:block;margin:14px 0}input{accent-color:#17344f}
+#dial{display:block;margin:16px auto;width:min(280px,90%)}#needle{transform-origin:120px 120px}
+#status{min-height:25px}.muted{color:#586a7d}.aligned{color:#287452;font-weight:700}
+body.dark{color:#e5d7b7}body.dark .panel{background:#17344f;border-color:#c8a86766}body.dark .muted{color:#c1cad5}
+[hidden]{display:none!important}
+h2{margin:0 0 12px}.audio-choice{margin-top:18px}.audio-choice input{display:block;max-width:100%;margin-top:8px}
+#next{font-size:22px;font-weight:700}#bearing{font-weight:700}#northRing,#needle{transform-origin:120px 120px}
+</style></head><body>
+<div id="qibla" class="panel" hidden>
+<h2 id="qTitle"></h2>
+<svg id="dial" viewBox="0 0 240 240" role="img" aria-label="Qibla compass">
+<circle cx="120" cy="120" r="104" fill="#17344f" stroke="#c8a867" stroke-width="3"/>
+<g id="northRing"><circle cx="120" cy="120" r="85" fill="none" stroke="#e5d7b7" stroke-dasharray="2 10"/>
+<text id="dirN" x="120" y="39" text-anchor="middle" fill="#e5d7b7" font-size="17">N</text>
+<text id="dirE" x="205" y="126" text-anchor="middle" fill="#e5d7b7">E</text>
+<text id="dirS" x="120" y="211" text-anchor="middle" fill="#e5d7b7">S</text>
+<text id="dirW" x="35" y="126" text-anchor="middle" fill="#e5d7b7">W</text></g>
+<g id="needle"><path d="M120 50 137 139 120 124 103 139Z" fill="#e5d7b7"/><path d="M120 182 110 134 120 141 130 134Z" fill="#7891a5"/></g>
+<circle cx="120" cy="120" r="6" fill="#c8a867"/>
+</svg><div id="bearing"></div><button id="sensor"></button><div id="heading" role="status"></div><small id="qHelp"></small>
+</div>
+<div id="settings" class="panel" hidden><h2 id="sTitle"></h2>
+<label><span id="advanceLabel"></span><select id="advance"><option value="5">5</option><option value="10">10</option><option value="15">15</option></select></label>
+<label><span id="themeLabel"></span><select id="theme"><option value="light">Light / فاتح</option><option value="dark">Dark / داكن</option></select></label>
+<label><span id="volumeLabel"></span><input id="volume" type="range" min="0" max="1" step=".1"></label>
+<div class="audio-choice">
+<label for="recording"><span id="fileLabel"></span><input id="recording" type="file" accept="audio/mpeg,.mp3"></label>
+<small id="recordingNote" class="muted" role="status"></small>
+<button id="resetAudio" hidden></button>
+</div>
+<div id="settingsAudio"></div>
+<small id="saveNote" class="muted"></small>
+</div>
+<div id="nextPanel" class="panel" hidden>
+<div id="nextLabel" class="muted"></div><div id="next"></div><div id="count">--:--:--</div>
+<div class="row" id="audioButtons"><button id="enable"></button><button id="test"></button><button id="mute"></button></div>
+<div id="status" role="status"></div>
+</div>
+<script>
+const data=__PAYLOAD__, ar=data.lang==='ar';
+document.documentElement.dir=ar?'rtl':'ltr';
+document.documentElement.lang=data.lang;
+const text=(a,b)=>ar?a:b, $=id=>document.getElementById(id);
+const defaults={minutes:10,volume:1,theme:'light',enabled:false,fired:[]};
+let saved={};
+try{saved=JSON.parse(localStorage.getItem('khobar-preferences')||'{}')}catch(e){}
+const prefs={...defaults,...saved};
+const isHome=data.view==='home', isSettings=data.view==='settings';
+let active=false;
+const recordingKey='khobar-reminder-mp3';
+let customRecording='', audio;
+try{customRecording=localStorage.getItem(recordingKey)||''}catch(e){}
+function save(){try{localStorage.setItem('khobar-preferences',JSON.stringify(prefs))}catch(e){}}
+function status(value){$('status').textContent=value}
+function styleTheme(){
+ document.body.classList.toggle('dark',prefs.theme==='dark');
+ // Mirror the chosen palette in the enclosing Streamlit document when same-origin.
+ try{
+  const doc=window.parent.document;
+  let el=doc.getElementById('khobar-theme');
+  if(!el){el=doc.createElement('style');el.id='khobar-theme';doc.head.appendChild(el)}
+  el.textContent=prefs.theme==='dark'?'.stApp{background:#0b1c2e!important;color:#e5d7b7!important}.stApp h1,.stApp h2,.stApp h3,.stApp p,.stApp label{color:#e5d7b7}.card{background:#17344f!important;border-color:#c8a86766!important}.card.upcoming{background:#253e53!important}.card .name,.card .clock{color:#e5d7b7!important}':'';
+ }catch(e){}
+}
+styleTheme();
+$('settings').hidden=!isSettings;
+$('qibla').hidden=data.view!=='qibla';
+$('nextPanel').hidden=!isHome;
+if(isSettings){
+ $('settingsAudio').append($('test'), $('status'));
+}
+$('sTitle').textContent=text('الإعدادات','Settings');
+$('advanceLabel').textContent=text('التذكير قبل الصلاة بالدقائق','Minutes before prayer');
+$('themeLabel').textContent=text('المظهر','Appearance');
+$('volumeLabel').textContent=text('مستوى الصوت','Volume');
+$('saveNote').textContent=text('تُحفظ الإعدادات على هذا المتصفح. اللغة تُحفظ للجلسة الحالية.','Settings are saved in this browser. Language is kept for the current session.');
+$('theme').options[0].textContent=text('فاتح','Light');
+$('theme').options[1].textContent=text('داكن','Dark');
+$('advance').value=prefs.minutes;$('volume').value=prefs.volume;$('theme').value=prefs.theme;
+$('advance').onchange=e=>{prefs.minutes=Number(e.target.value);save()};
+$('volume').oninput=e=>{prefs.volume=Number(e.target.value);save()};
+$('theme').onchange=e=>{prefs.theme=e.target.value;save();styleTheme()};
+$('nextLabel').textContent=text('الصلاة القادمة • بتوقيت السعودية','Next prayer • Saudi Arabia time');
+$('enable').textContent=text('تفعيل التذكير','Enable reminder');
+$('test').textContent=text('تجربة الصوت','Test voice');
+$('mute').textContent=text('كتم التذكير','Mute reminder');
+$('fileLabel').textContent=text('اختيار تسجيل الصلاة على النبي (MP3)','Choose a Salawat recording (MP3)');
+$('resetAudio').textContent=text('إزالة التسجيل المخصص','Remove custom recording');
+function updateRecordingNote(){
+ $('resetAudio').hidden=!customRecording;
+ $('recordingNote').textContent=customRecording
+  ? text('يُستخدم تسجيلك المخصص على هذا المتصفح.','Using your custom recording in this browser.')
+  : data.recording
+    ? text('التسجيل المرفق: الصلاة الإبراهيمية.','Included recording: Salawat Ibrahimiyah.')
+    : text('اختر تسجيلًا صوتيًا لتجربة التذكير.','Choose a recording to test the reminder.');
+}
+updateRecordingNote();
+$('recording').onchange=async e=>{
+ const file=e.target.files[0];
+ if(!file)return;
+ if(!file.name.toLowerCase().endsWith('.mp3')||file.size===0||file.size>2*1024*1024){
+  status(text('اختر ملف MP3 بحجم يصل إلى 2 ميغابايت.','Choose an MP3 file up to 2 MB.'));
+  return;
+ }
+ try{
+  const encoded=await new Promise((resolve,reject)=>{
+   const reader=new FileReader();
+   reader.onload=()=>resolve(reader.result);
+   reader.onerror=reject;
+   reader.readAsDataURL(file);
+  });
+  const source='data:audio/mpeg;base64,'+encoded.split(',')[1];
+  localStorage.setItem(recordingKey,source);
+  customRecording=source;
+  updateRecordingNote();
+  status(text('تم حفظ التسجيل. اضغط تجربة الصوت لسماعه.','Recording saved. Select Test voice to listen.'));
+ }catch(e){status(text('تعذّر حفظ الملف في هذا المتصفح.','This browser could not save the recording.'))}
+};
+$('resetAudio').onclick=()=>{
+ try{localStorage.removeItem(recordingKey)}catch(e){}
+ customRecording='';
+ $('recording').value='';
+ updateRecordingNote();
+ status('');
+};
+async function playRecording(silent=false){
+ const source=customRecording||data.recording;
+ if(!source){
+  status(text('أضف تسجيل الصلاة على النبي من الإعدادات.','Add a Salawat recording in Settings.'));
+  return false;
+ }
+ try{
+  if(!audio||audio.getAttribute('src')!==source){
+   if(audio)audio.pause();
+   audio=new Audio(source);
+  }
+  const track=audio;
+  if(silent&&!track.paused)return true;
+  track.muted=silent;
+  track.currentTime=0;
+  track.volume=Number(prefs.volume);
+  await track.play();
+  // Prime the same audio element during the click without an audible preview.
+  if(silent&&track.muted){
+   track.pause();
+   track.currentTime=0;
+  }
+  return true;
+ }catch(e){
+  status(text('تعذّر تشغيل التسجيل. جرّب ملف MP3 آخر.','The recording could not play. Try another MP3.'));
+  return false;
+ }
+}
+$('test').onclick=async()=>{if(await playRecording())status(text('جارٍ تشغيل التسجيل','Playing the recording'))};
+$('enable').onclick=async()=>{
+ if(active)return;
+ active=true;
+ status(text('التذكير مفعّل في الرئيسية','Reminders enabled on Home'));
+ if(!await playRecording(true))active=false;
+};
+$('mute').onclick=()=>{
+ active=false;
+ if(audio)audio.pause();
+ status(text('التذكير مكتوم','Reminder muted'));
+};
+if(isHome)status(text('اضغط تفعيل للسماح بالصوت','Select Enable to allow audio'));
+let last=Date.now();
+function tick(){
+ const now=Date.now(), next=data.schedule.find(p=>Date.parse(p.at)>now);
+ if(next){$('next').textContent=next.name+' · '+next.time;
+ let seconds=Math.max(0,Math.ceil((Date.parse(next.at)-now)/1000));
+ $('count').textContent=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
+ }else{$('next').textContent=text('حدّث الصفحة لتحميل مواقيت اليوم الجديد','Refresh to load the new day');$('count').textContent='--:--:--'}
+ if(active) for(const prayer of data.schedule){
+  const target=Date.parse(prayer.at)-Number(prefs.minutes)*60000;
+  if(last<target&&now>=target&&now-target<60000&&!prefs.fired.includes(prayer.at)){
+   prefs.fired.push(prayer.at);prefs.fired=prefs.fired.slice(-15);save();playRecording();
+  }
+ }
+ last=now;
+}
+if(isHome){tick();setInterval(tick,1000)}
+$('qTitle').textContent=text('اتجاه القبلة من الخبر','Qibla from Al Khobar');
+$('dial').setAttribute('aria-label',text('بوصلة اتجاه القبلة','Qibla compass'));
+for(const [letter,label] of Object.entries({N:'ش',E:'ق',S:'ج',W:'غ'})){
+ $('dir'+letter).textContent=ar?label:letter;
+}
+$('sensor').textContent=text('تفعيل البوصلة المتحركة','Enable live compass');
+$('bearing').textContent=text('245.4° من الشمال الحقيقي، غرب إلى الجنوب الغربي','245.4° from true north, west-southwest');
+$('qHelp').textContent=text(
+ 'السهم يعرض اتجاه القبلة من الخبر. لتحريكه مع الجوال، افتح التطبيق عبر رابط HTTPS، واسمح بالوصول إلى حساس الحركة، ثم ضع الجوال أفقيًا بعيدًا عن المعادن.',
+ 'The arrow shows the Qibla bearing from Al Khobar. For live tracking, open the app over HTTPS, allow sensor access, and hold the phone flat away from metal.'
+);
+const bearing=245.36;
+$('needle').style.transform='rotate('+bearing+'deg)';
+let received=false, listeners, sensorTimeout;
+let sensorWindow=window;
+try{
+ // Streamlit uses a same-origin iframe. Listen on the main page for mobile sensor access.
+ if(window.parent.document)sensorWindow=window.parent;
+}catch(e){}
+function orientation(event){
+ let heading;
+ if(Number.isFinite(event.webkitCompassHeading)&&event.webkitCompassHeading>=0){
+  heading=event.webkitCompassHeading;
+ }else if(event.absolute&&Number.isFinite(event.alpha)){
+  heading=(360-event.alpha)%360;
+ }else{return}
+ received=true;
+ clearTimeout(sensorTimeout);
+ const delta=((bearing-heading+540)%360)-180;
+ $('northRing').style.transform='rotate('+(-heading)+'deg)';
+ $('needle').style.transform='rotate('+delta+'deg)';
+ const aligned=Math.abs(delta)<5;
+ $('heading').className=aligned?'aligned':'';
+ $('heading').textContent=aligned
+  ?text('أنتَ باتجاه القبلة تقريبًا','Approximately facing Qibla')
+  :text('لفّ الجوال نحو السهم','Turn toward the arrow')+' · '+Math.abs(delta).toFixed(0)+'°';
+}
+$('sensor').onclick=async()=>{
+ if(!sensorWindow.isSecureContext){
+  $('heading').textContent=text('فعّل البوصلة المتحركة من رابط HTTPS على الجوال.','Open an HTTPS link on your phone to enable live tracking.');
+  return;
+ }
+ const eventType=sensorWindow.DeviceOrientationEvent;
+ if(!eventType){
+  $('heading').textContent=text('حساس الاتجاه غير متاح على هذا الجهاز.','Orientation sensor unavailable on this device.');
+  return;
+ }
+ try{
+  if(typeof eventType.requestPermission==='function'&&await eventType.requestPermission(true)!=='granted'){
+   throw new Error('permission');
+  }
+  if(listeners)listeners.abort();
+  clearTimeout(sensorTimeout);
+  listeners=new sensorWindow.AbortController();
+  received=false;
+  for(const type of ['deviceorientationabsolute','deviceorientation']){
+   sensorWindow.addEventListener(type,orientation,{signal:listeners.signal});
+  }
+  $('heading').textContent=text('بانتظار قراءة الحساس…','Waiting for sensor…');
+  sensorTimeout=setTimeout(()=>{
+   if(!received)$('heading').textContent=text(
+    'لم تصل قراءة من الحساس. يمكنك استخدام الاتجاه الثابت المبيّن على البوصلة.',
+    'No heading received. You can still use the fixed bearing shown on the compass.'
+   );
+  },5000);
+ }catch(e){
+  $('heading').textContent=text('تعذّر الوصول للحساس. تحقّق من إذن الحركة في المتصفح.','Sensor access failed. Check your browser motion permissions.');
+ }
+};
+window.addEventListener('pagehide',()=>{
+ if(listeners)listeners.abort();
+ clearTimeout(sensorTimeout);
+ if(audio)audio.pause();
+});
+</script></body></html>
