@@ -82,7 +82,7 @@ background-size:cover;background-position:center;border-radius:24px;padding:50px
 html.mawaqit-dark [data-testid="stMainBlockContainer"] .hero h1 {color:white;}
 .hero p {color:#e5d7b7;margin:8px 0;}
 .cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:20px 0;}
-.card {background:white;border:1px solid #e1e6ec;border-radius:20px;padding:24px;box-shadow:0 6px 20px #10263e08;}
+.card {background:#eee1c8;border:1px solid #dbc8a4;border-radius:20px;padding:24px;box-shadow:0 6px 20px #10263e08;}
 .symbol {color:#c8a867;background:#17344f;width:56px;height:56px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:30px;}
 .symbol svg {width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
 .stButton>button,.stDownloadButton>button,.stLinkButton>a {background:#e5d7b7;color:#17344f;}
@@ -94,7 +94,7 @@ html.mawaqit-dark [data-testid="stMainBlockContainer"] [data-testid="stMarkdownC
     color:#f4e9d6;
 }
 html.mawaqit-dark .card {background:#17344f;border-color:#c8a86766;}
-html.mawaqit-dark .card.upcoming {background:#253e53;border-color:#c8a867;}
+html.mawaqit-dark .card.upcoming {background:#eee1c8;border-color:#c8a867;}
 html.mawaqit-dark .card :is(.name,.clock) {color:#f4e9d6;}
 .name {font-size:18px;margin:10px 0;color:#536477;}
 .clock {font-size:32px;font-weight:700;color:#132f4b;direction:ltr;text-align:ALIGN;}
@@ -117,7 +117,11 @@ html.mawaqit-dark .card :is(.name,.clock) {color:#f4e9d6;}
 }
 .st-key-mobile_nav{display:none;}
 @media(max-width:650px){[data-testid="stMainBlockContainer"]{padding-bottom:110px;}.st-key-mobile_nav{display:block;position:fixed;bottom:12px;left:3%;width:94%;z-index:999;background:#10263e;padding:12px;border-radius:20px;box-shadow:0 5px 25px #0004;}.st-key-mobile_nav [data-testid="stHorizontalBlock"]{flex-wrap:nowrap;}.st-key-mobile_nav [data-testid="stColumn"]{min-width:0!important;width:33%!important;}.st-key-mobile_nav button{font-size:13px;padding:8px;}}
-.card.upcoming{border:2px solid #c8a867;background:#faf6ed;}
+.card.upcoming {border:2px solid #ae874b;background:#193650;}
+.card.upcoming .name {color:#faf1e2;}
+.card.upcoming .clock {color:#f3d69b;}
+.card.upcoming .symbol {box-shadow:inset 0 0 0 1px #c8a86799,0 5px 0 #0b1b2d,0 8px 14px #10263e25;}
+html.mawaqit-dark .card.upcoming :is(.name,.clock) {color:#14283e;}
 </style>""".replace("DIRECTION", "rtl" if lang == "ar" else "ltr").replace("ALIGN", "right" if lang == "ar" else "left").replace("BANNER", base64.b64encode((Path(__file__).parent / "assets/banner.png").read_bytes()).decode()), unsafe_allow_html=True)
 PRAYERS = {"Fajr": "الفجر", "Dhuhr": "الظهر", "Asr": "العصر", "Maghrib": "المغرب", "Isha": "العشاء"}
 
