@@ -65,9 +65,7 @@ function styleTheme(){
  // Mirror the chosen palette in the enclosing Streamlit document when same-origin.
  try{
   const doc=window.parent.document;
-  let el=doc.getElementById('khobar-theme');
-  if(!el){el=doc.createElement('style');el.id='khobar-theme';doc.head.appendChild(el)}
-  el.textContent=prefs.theme==='dark'?'.stApp{background:#0b1c2e!important;color:#e5d7b7!important}.stApp h1,.stApp h2,.stApp h3,.stApp p,.stApp label{color:#e5d7b7}.card{background:#17344f!important;border-color:#c8a86766!important}.card.upcoming{background:#253e53!important}.card .name,.card .clock{color:#e5d7b7!important}':'';
+  doc.documentElement.classList.toggle('mawaqit-dark',prefs.theme==='dark');
  }catch(e){}
 }
 styleTheme();
