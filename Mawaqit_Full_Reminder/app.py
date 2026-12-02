@@ -37,7 +37,26 @@ st.markdown("""<style>
 .stApp {background:#f4f5f8;color:#172b43;}
 [data-testid="stMainBlockContainer"] {direction:DIRECTION;max-width:1100px;padding-top:2rem;}
 h1,h2,h3,p,label {text-align:ALIGN;}
-[data-testid="stHeader"] {background:transparent;}
+[data-testid="stHeader"] {background:#f4f5f8;color:#17344f;}
+:is([data-testid="stSidebarCollapsedControl"],[data-testid="collapsedControl"]) button,
+button:is([data-testid="stExpandSidebarButton"],[data-testid="stSidebarCollapsedControl"],[data-testid="collapsedControl"]) {
+    min-width:44px;min-height:44px;border:1px solid #c8a867;border-radius:10px;
+    background:#e5d7b7;color:#10263e;position:relative;
+}
+:is([data-testid="stSidebarCollapsedControl"],[data-testid="collapsedControl"]) button > *,
+button:is([data-testid="stExpandSidebarButton"],[data-testid="stSidebarCollapsedControl"],[data-testid="collapsedControl"]) > * {
+    opacity:0;
+}
+:is([data-testid="stSidebarCollapsedControl"],[data-testid="collapsedControl"]) button::after,
+button:is([data-testid="stExpandSidebarButton"],[data-testid="stSidebarCollapsedControl"],[data-testid="collapsedControl"])::after {
+    content:"";position:absolute;top:50%;left:50%;width:18px;height:2px;
+    transform:translate(-50%,-50%);background:currentColor;
+    box-shadow:0 -6px currentColor,0 6px currentColor;pointer-events:none;
+}
+:is([data-testid="stSidebarCollapsedControl"],[data-testid="collapsedControl"]) button:focus-visible,
+button:is([data-testid="stExpandSidebarButton"],[data-testid="stSidebarCollapsedControl"],[data-testid="collapsedControl"]):focus-visible {
+    outline:2px solid #9a6d31;outline-offset:2px;
+}
 [data-testid="stSidebar"] {background:#10263e;color:white;direction:DIRECTION;}
 [data-testid="stSidebar"] h1, [data-testid="stSidebar"] label p,
 [data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {color:#f5f7fa;}
@@ -60,12 +79,23 @@ h1,h2,h3,p,label {text-align:ALIGN;}
 .hero {background:linear-gradient(100deg,#10263ef2,#10263e55),url('data:image/png;base64,BANNER');
 background-size:cover;background-position:center;border-radius:24px;padding:50px 35px;margin-bottom:24px;color:white;}
 .hero h1 {font-size:42px;color:white;margin:0;}
+html.mawaqit-dark [data-testid="stMainBlockContainer"] .hero h1 {color:white;}
 .hero p {color:#e5d7b7;margin:8px 0;}
 .cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:20px 0;}
 .card {background:white;border:1px solid #e1e6ec;border-radius:20px;padding:24px;box-shadow:0 6px 20px #10263e08;}
 .symbol {color:#c8a867;background:#17344f;width:56px;height:56px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:30px;}
 .symbol svg {width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
-.stButton>button,.stDownloadButton>button{background:#e5d7b7;color:#17344f;}
+.stButton>button,.stDownloadButton>button,.stLinkButton>a {background:#e5d7b7;color:#17344f;}
+:is(.stButton>button,.stDownloadButton>button,.stLinkButton>a) p {color:inherit;}
+html.mawaqit-dark .stApp {background:#0b1c2e;color:#f4e9d6;}
+html.mawaqit-dark [data-testid="stHeader"] {background:#0b1c2e;color:#f4e9d6;}
+html.mawaqit-dark [data-testid="stMainBlockContainer"] :is(h1,h2,h3,label,[data-testid="stCaptionContainer"] p),
+html.mawaqit-dark [data-testid="stMainBlockContainer"] [data-testid="stMarkdownContainer"]:not(button *,a *) > p {
+    color:#f4e9d6;
+}
+html.mawaqit-dark .card {background:#17344f;border-color:#c8a86766;}
+html.mawaqit-dark .card.upcoming {background:#253e53;border-color:#c8a867;}
+html.mawaqit-dark .card :is(.name,.clock) {color:#f4e9d6;}
 .name {font-size:18px;margin:10px 0;color:#536477;}
 .clock {font-size:32px;font-weight:700;color:#132f4b;direction:ltr;text-align:ALIGN;}
 @media(max-width:650px){.cards{grid-template-columns:repeat(2,minmax(0,1fr));}.hero{padding:28px 20px;}.hero h1{font-size:30px;}.clock{font-size:25px;}}
@@ -86,7 +116,7 @@ background-size:cover;background-position:center;border-radius:24px;padding:50px
     background:#e5d7b7; color:#10263e; border-color:#c8a867;
 }
 .st-key-mobile_nav{display:none;}
-@media(max-width:650px){.st-key-mobile_nav{display:block;position:fixed;bottom:12px;left:3%;width:94%;z-index:999;background:#10263e;padding:12px;border-radius:20px;box-shadow:0 5px 25px #0004;}.st-key-mobile_nav [data-testid="stHorizontalBlock"]{flex-wrap:nowrap;}.st-key-mobile_nav [data-testid="stColumn"]{min-width:0!important;width:33%!important;}.st-key-mobile_nav button{font-size:13px;padding:8px;}}
+@media(max-width:650px){[data-testid="stMainBlockContainer"]{padding-bottom:110px;}.st-key-mobile_nav{display:block;position:fixed;bottom:12px;left:3%;width:94%;z-index:999;background:#10263e;padding:12px;border-radius:20px;box-shadow:0 5px 25px #0004;}.st-key-mobile_nav [data-testid="stHorizontalBlock"]{flex-wrap:nowrap;}.st-key-mobile_nav [data-testid="stColumn"]{min-width:0!important;width:33%!important;}.st-key-mobile_nav button{font-size:13px;padding:8px;}}
 .card.upcoming{border:2px solid #c8a867;background:#faf6ed;}
 </style>""".replace("DIRECTION", "rtl" if lang == "ar" else "ltr").replace("ALIGN", "right" if lang == "ar" else "left").replace("BANNER", base64.b64encode((Path(__file__).parent / "assets/banner.png").read_bytes()).decode()), unsafe_allow_html=True)
 PRAYERS = {"Fajr": "الفجر", "Dhuhr": "الظهر", "Asr": "العصر", "Maghrib": "المغرب", "Isha": "العشاء"}
