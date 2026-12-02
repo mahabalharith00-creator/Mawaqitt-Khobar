@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from pathlib import Path
+from html import escape
 import re
 import base64
 import requests
@@ -20,6 +21,14 @@ TRANSLATIONS.update({
     "اتجاه القبلة": "Qibla direction",
     "القبلة": "Qibla",
     "الإعدادات": "Settings",
+    "السابق": "Previous",
+    "اليوم": "Today",
+    "التالي": "Next",
+    "إعادة المحاولة": "Try again",
+    "تعذّر تحميل المواقيت. تحقّق من اتصالك بالإنترنت ثم اضغط «إعادة المحاولة».": "Unable to load prayer times. Check your connection, then select Try again.",
+    "لم تُحمّل كل المواقيت اللازمة للصلاة القادمة.": "Some of the times needed to show the next prayer could not be loaded.",
+    "اختر التاريخ من التقويم، أو استخدم «السابق» و«التالي». اضغط «اليوم» للرجوع إلى تاريخ اليوم. يمكنك تنزيل مواقيت اليوم المعروض.": "Choose a date in the calendar or use Previous and Next. Select Today to return to the current date. You can download the times for the displayed day.",
+    "القادمة": "Next",
 })
 def t(text):
     return TRANSLATIONS.get(text, text) if lang == "en" else text
@@ -98,7 +107,7 @@ html.mawaqit-dark .card.upcoming {background:#eee1c8;border-color:#c8a867;}
 html.mawaqit-dark .card :is(.name,.clock) {color:#f4e9d6;}
 .name {font-size:18px;margin:10px 0;color:#536477;}
 .clock {font-size:32px;font-weight:700;color:#132f4b;direction:ltr;text-align:ALIGN;}
-@media(max-width:650px){.cards{grid-template-columns:repeat(2,minmax(0,1fr));}.hero{padding:28px 20px;}.hero h1{font-size:30px;}.clock{font-size:25px;}}
+@media(max-width:650px){.cards{grid-template-columns:repeat(2,minmax(0,1fr));}.hero{padding:16px 18px;margin-bottom:8px;}.hero h1{font-size:24px;}.hero p{font-size:14px;margin:4px 0 0;}.clock{font-size:25px;}}
 
 .stButton>button,.stDownloadButton>button {box-shadow:0 4px 0 #b9a57c,0 8px 16px #10263e12;transition:transform .18s,background .18s,box-shadow .18s;font-weight:700;}
 .stButton>button:hover,.stDownloadButton>button:hover {background:#17344f;color:#f0e3c8;border-color:#c8a867;transform:translateY(-2px);}
@@ -119,6 +128,18 @@ html.mawaqit-dark .card :is(.name,.clock) {color:#f4e9d6;}
 @media(max-width:650px){[data-testid="stMainBlockContainer"]{padding-bottom:110px;}.st-key-mobile_nav{display:block;position:fixed;bottom:12px;left:3%;width:94%;z-index:999;background:#10263e;padding:12px;border-radius:20px;box-shadow:0 5px 25px #0004;}.st-key-mobile_nav [data-testid="stHorizontalBlock"]{flex-wrap:nowrap;}.st-key-mobile_nav [data-testid="stColumn"]{min-width:0!important;width:33%!important;}.st-key-mobile_nav button{font-size:13px;padding:8px;}}
 .card.upcoming {border:2px solid #ae874b;background:#193650;}
 .card.upcoming .name {color:#faf1e2;}
+.card .name {display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;}
+.card .next-badge {font-size:12px;font-weight:700;white-space:nowrap;border:1px solid currentColor;border-radius:10px;padding:0 6px;}
+html.mawaqit-dark .card .symbol {box-shadow:inset 0 0 0 1px #8497a8,0 5px 0 #0b1b2d,0 8px 14px #10263e25;}
+.st-key-mobile_nav button[kind="primary"] {background:#f2e8d4;color:#10263e;border:2px solid #c8a867;}
+.st-key-mobile_nav button[kind="secondary"] {background:#193650;color:#f4e9d6;border-color:#8497a8;box-shadow:none;}
+@media(max-width:650px){
+    .st-key-desktop_back{display:none;}
+    .st-key-date_navigation [data-testid="stHorizontalBlock"]{flex-wrap:nowrap;gap:6px;}
+    .st-key-date_navigation [data-testid="stColumn"]{min-width:0!important;flex:1 1 0!important;width:auto!important;}
+    .st-key-date_navigation button{padding:6px;min-height:44px;}
+}
+@media (prefers-reduced-motion:reduce){.card,.stButton>button,.stDownloadButton>button{transition:none;}}
 .card.upcoming .clock {color:#f3d69b;}
 .card.upcoming .symbol {box-shadow:inset 0 0 0 1px #c8a86799,0 5px 0 #0b1b2d,0 8px 14px #10263e25;}
 html.mawaqit-dark .card.upcoming :is(.name,.clock) {color:#14283e;}
@@ -142,9 +163,6 @@ def get_times(day):
         datetime.strptime(timings[key], "%H:%M")
     return {"timings": timings, "date": payload["data"].get("date", {})}
 
-def card_class(key, upcoming):
-    return "upcoming" if key == upcoming else ""
-
 def display_time(value):
     hour, minute = map(int, value.split(":"))
     return f"{hour % 12 or 12}:{minute:02d} {('ص' if hour < 12 else 'م') if lang == 'ar' else ('AM' if hour < 12 else 'PM')}"
@@ -153,7 +171,7 @@ def display_time(value):
 HOME = "مواقيت الصلاة"
 QIBLA = "اتجاه القبلة"
 SETTINGS = "الإعدادات"
-PAGES = {HOME: "الرئيسية", QIBLA: QIBLA, SETTINGS: SETTINGS,
+PAGES = {HOME: "الرئيسية", QIBLA: "القبلة", SETTINGS: SETTINGS,
          "عن التطبيق": "عن التطبيق", "طريقة الاستخدام": "طريقة الاستخدام"}
 
 
@@ -174,27 +192,15 @@ with st.sidebar:
 
 with st.container(key="mobile_nav"):
     for column, target in zip(st.columns(3), [HOME, QIBLA, SETTINGS]):
-        label = "القبلة" if target == QIBLA else PAGES[target]
-        column.button(t(label), on_click=navigate, args=(target,), key="mobile_" + target,
+        column.button(t(PAGES[target]), on_click=navigate, args=(target,), key="mobile_" + target,
                       use_container_width=True, type="primary" if page == target else "secondary")
 
 if page != HOME:
-    st.button(t("العودة إلى الرئيسية"), on_click=navigate, args=(HOME,), key="return_home")
+    with st.container(key="desktop_back"):
+        st.button(t("العودة إلى الرئيسية"), on_click=navigate, args=(HOME,), key="return_home")
 
-st.markdown(f'<div class="hero"><h1>{t("مواقيت الصلاة في الخبر")}</h1><p>{t("الموقع: الخبر، المملكة العربية السعودية")}</p></div>', unsafe_allow_html=True)
-
-if page == "عن التطبيق":
-    st.subheader(t('عن مواقيت الصلاة في الخبر'))
-    st.write(t('برنامج ببايثون يعرض مواقيت الصلاة حسب التاريخ المختار باستخدام خدمة AlAdhan وإحداثيات تقريبية لوسط الخبر.'))
-    st.write(t('تُعرض النتائج بتوقيت السعودية وفق طريقة أم القرى. قد تختلف دقائق عن التقويم المحلي.'))
-    st.caption("صورة الواجهة تركيب فني لمعالم الخبر بالذكاء الاصطناعي" if lang == "ar" else "Header image is an AI-generated artistic montage of Al Khobar landmarks")
-    st.link_button(t('مصدر البيانات وطريقة الحساب'), "https://aladhan.com/calculation-methods")
-
-if page == "طريقة الاستخدام":
-    st.subheader(t("طريقة الاستخدام"))
-    st.write(t('اختر التاريخ من التقويم أو استخدم أزرار التنقل بين الأيام. اضغط «اليوم» للعودة إلى التاريخ الحالي، أو «تحديث» لإعادة جلب البيانات. يمكنك تنزيل مواقيت اليوم المختار.'))
-
-
+def show_hero():
+    st.markdown(f'<div class="hero"><h1>{t("مواقيت الصلاة في الخبر")}</h1><p>{t("الموقع: الخبر، المملكة العربية السعودية")}</p></div>', unsafe_allow_html=True)
 
 def prayer_page():
     today = datetime.now(ZoneInfo("Asia/Riyadh")).date()
@@ -210,11 +216,11 @@ def prayer_page():
         st.session_state.day = today
     
     st.date_input(t('التاريخ'), key="day", min_value=minimum, max_value=maximum, format="DD/MM/YYYY")
-    previous, current, following, refresh = st.columns(4)
-    previous.button(t('‹ اليوم السابق'), on_click=move_day, args=(-1,), use_container_width=True)
-    current.button(t('◉ اليوم'), on_click=reset_day, use_container_width=True, type="primary")
-    following.button(t('اليوم التالي ›'), on_click=move_day, args=(1,), use_container_width=True)
-    refresh.button(t('↻ تحديث'), on_click=get_times.clear, use_container_width=True)
+    with st.container(key="date_navigation"):
+        previous, current, following = st.columns(3)
+        previous.button(t("السابق"), on_click=move_day, args=(-1,), use_container_width=True)
+        current.button(t("اليوم"), on_click=reset_day, use_container_width=True, type="primary")
+        following.button(t("التالي"), on_click=move_day, args=(1,), use_container_width=True)
     selected = st.session_state.day
     try:
         with st.spinner(t('جارٍ تحميل المواقيت…')):
@@ -228,10 +234,20 @@ def prayer_page():
         symbols = {'Fajr': '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 17a8 8 0 0 0 10-10 8 8 0 1 1-10 10Z"/><path d="m5 4 1 2 2 1-2 1-1 2-1-2-2-1 2-1Z"/></svg>', 'Sunrise': '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 19h28M8 17a8 8 0 0 1 16 0M16 2v6m-10 0 4 4m16-4-4 4M16 13V9m-3 3 3-3 3 3"/></svg>', 'Dhuhr': '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="7"/><path d="M16 2v4m0 20v4M2 16h4m20 0h4M6 6l3 3m14 14 3 3M6 26l3-3M23 9l3-3"/></svg>', 'Asr': '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 1v3M1 12h3m17 0h3M4 4l3 3m10 10 3 3M3 28h26M18 24l6-8 5 8"/></svg>', 'Maghrib': '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 23h28M8 21a8 8 0 0 1 16 0M16 2v10m-3-3 3 3 3-3M5 13l4 3m18-3-4 3"/></svg>', 'Isha': '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M19 3a11 11 0 1 0 10 16A11 11 0 0 1 19 3Z"/><path d="m25 3 1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/></svg>'}
         entries = {"Fajr":"الفجر", "Sunrise":"الشروق", **{k:v for k,v in PRAYERS.items() if k != "Fajr"}}
         upcoming = None
-        if selected == today:
-            now = datetime.now(ZoneInfo("Asia/Riyadh")).strftime("%H:%M")
-            upcoming = next((key for key in PRAYERS if timings[key] > now), None)
-        cards = "".join(f'<div class="card {card_class(key, upcoming)}"><div class="symbol">{symbols[key]}</div><div class="name">{t(name)}</div><div class="clock">{display_time(timings[key])}</div></div>' for key,name in entries.items())
+        if not today_unavailable:
+            upcoming = next((prayer for prayer in schedule if prayer["at"] > now.isoformat(timespec="seconds")), None)
+        cards = []
+        for key, name in entries.items():
+            is_upcoming = upcoming is not None and upcoming["key"] == key and upcoming["day"] == selected.isoformat()
+            card_class = "card upcoming" if is_upcoming else "card"
+            badge_visibility = "" if is_upcoming else " hidden"
+            cards.append(
+                f'<div class="{card_class}" data-prayer="{key}" data-day="{selected.isoformat()}">'
+                f'<div class="symbol">{symbols[key]}</div><div class="name">{t(name)}'
+                f'<span class="next-badge"{badge_visibility}>{t("القادمة")}</span></div>'
+                f'<div class="clock"><bdi dir="ltr">{escape(display_time(timings[key]))}</bdi></div></div>'
+            )
+        cards = "".join(cards)
         st.markdown(f'<div class="cards">{cards}</div>', unsafe_allow_html=True)
         content = ("الصلاة,الوقت\n" if lang == "ar" else "Prayer,Time\n") + "\n".join(f"{t(name)},{timings[key]}" for key,name in entries.items())
         st.download_button(t('↓ تنزيل المواقيت'), content.encode("utf-8-sig"), file_name=f"Khobar-{selected}.csv", mime="text/csv")
@@ -239,19 +255,32 @@ def prayer_page():
     
     
     except (requests.RequestException, ValueError, KeyError, TypeError):
-        st.error(t('تعذر تحميل المواقيت. تحقّق من الإنترنت واضغط «تحديث».'))
+        st.error(t("تعذّر تحميل المواقيت. تحقّق من اتصالك بالإنترنت ثم اضغط «إعادة المحاولة»."))
+        st.button(t("إعادة المحاولة"), on_click=get_times.clear, key="retry_times")
+    else:
+        if schedule_incomplete:
+            st.warning(t("لم تُحمّل كل المواقيت اللازمة للصلاة القادمة."))
+            st.button(t("إعادة المحاولة"), on_click=get_times.clear, key="retry_times")
 
 schedule = []
+schedule_incomplete = False
+today_unavailable = False
+now = datetime.now(ZoneInfo("Asia/Riyadh"))
 if page == HOME:
-    today = datetime.now(ZoneInfo("Asia/Riyadh")).date()
+    today = now.date()
     for day in (today, today + timedelta(days=1)):
         try:
             times = get_times(day)["timings"]
         except (requests.RequestException, ValueError, KeyError, TypeError):
+            schedule_incomplete = True
+            today_unavailable = today_unavailable or day == today
             continue
         for key, name in PRAYERS.items():
-            schedule.append({"name": t(name), "time": display_time(times[key]),
-                             "at": f"{day.isoformat()}T{times[key]}:00+03:00"})
+            schedule.append({
+                "key": key, "name": t(name), "time": display_time(times[key]),
+                "day": day.isoformat(), "at": f"{day.isoformat()}T{times[key]}:00+03:00",
+            })
+    schedule.sort(key=lambda prayer: prayer["at"])
 
 assets = Path(__file__).parent / "assets"
 recording_path = assets / "salawat.mp3"
@@ -262,9 +291,25 @@ if page in (HOME, SETTINGS) and recording_path.is_file():
 # HTML contains Arabic literals, so explicitly decode the file on every platform.
 template = (assets / "interactive.html").read_text(encoding="utf-8")
 payload = {"lang": lang, "view": {HOME: "home", QIBLA: "qibla", SETTINGS: "settings"}.get(page, "info"),
-           "schedule": schedule, "recording": recording_url}
+           "schedule": schedule, "unavailableDay": now.date().isoformat() if today_unavailable else None,
+           "scheduleIncomplete": schedule_incomplete, "recording": recording_url}
+if page != HOME:
+    show_hero()
+
+if page == "عن التطبيق":
+    st.subheader(t('عن مواقيت الصلاة في الخبر'))
+    st.write(t('برنامج ببايثون يعرض مواقيت الصلاة حسب التاريخ المختار باستخدام خدمة AlAdhan وإحداثيات تقريبية لوسط الخبر.'))
+    st.write(t('تُعرض النتائج بتوقيت السعودية وفق طريقة أم القرى. قد تختلف دقائق عن التقويم المحلي.'))
+    st.caption("صورة الواجهة تركيب فني لمعالم الخبر بالذكاء الاصطناعي" if lang == "ar" else "Header image is an AI-generated artistic montage of Al Khobar landmarks")
+    st.link_button(t('مصدر البيانات وطريقة الحساب'), "https://aladhan.com/calculation-methods")
+
+if page == "طريقة الاستخدام":
+    st.subheader(t("طريقة الاستخدام"))
+    st.write(t("اختر التاريخ من التقويم، أو استخدم «السابق» و«التالي». اضغط «اليوم» للرجوع إلى تاريخ اليوم. يمكنك تنزيل مواقيت اليوم المعروض."))
+
 components.html(template.replace("__FONT_CSS__", font_rules).replace("__PAYLOAD__", json.dumps(payload)),
-                height={HOME: 310, QIBLA: 540, SETTINGS: 685}.get(page, 0), scrolling=page in (HOME, QIBLA, SETTINGS))
+                height={HOME: 350, QIBLA: 620, SETTINGS: 685}.get(page, 0), scrolling=page in (HOME, QIBLA, SETTINGS))
 
 if page == HOME:
+    show_hero()
     prayer_page()
